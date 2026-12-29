@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todo 2027</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f6f5f1; color: #222; max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  h1 { margin: 0 0 4px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-top: 20px; }
+  section { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 4px #0001; }
+  h2 { margin: 0 0 8px; font-size: 1.1rem; }
+  .goal { padding: 8px 0; border-top: 1px solid #eee; }
+  .goal input[type=number] { width: 90px; }
+  progress { width: 100%; height: 8px; accent-color: #2f7d5b; }
+  small { color: #777; }
+</style>
+</head>
+<body>
+<h1>Todo 2027</h1>
+<div id="days"></div>
+<div id="overallText"></div>
+<progress id="overall" max="1" value="0"></progress>
+<main id="board"></main>
+
+<script>
+/*
+ * The 2027 targets. Edit this object to add or change a target.
+ *
+ * What: category name -> list of targets.
+ * Why:  keeping data apart from drawing code means a new target is one new line.
+ * How:  each target has a unique `id` (the key its progress is saved under) and a `type`:
+ *         once   - done or not (a checkbox)
+ *         count  - 0 up to `goal`
+ *         amount - a running total up to `goal` (rupees)
+ *         down   - a value that should fall from a starting value to `goal` (weight)
+ */
+const TARGETS = {
+  "Self care": [
+    { id: "exercise", type: "count",  goal: 52, name: "Exercise 4 days a week (count the weeks you made it)" },
+    { id: "weight",   type: "down",   goal: 80, name: "Reduce weight to 80 kg" },
+    { id: "marathon", type: "count",  goal: 2,  name: "Run 2 marathons" },
+  ],
+  "Money": [
+    { id: "savings",  type: "amount", goal: 250000, name: "Save ₹2.5 lakh" },
+  ],
+  "Trips & fun": [
+    { id: "trip-out", type: "once", name: "Solo trip outside Kerala" },
+    { id: "trip-in",  type: "once", name: "Solo trip inside Kerala" },
+    { id: "hobby",    type: "once", name: "Start a new hobby" },
+    { id: "language", type: "once", name: "Learn a new language" },
+  ],
+  "Career & learning": [
+    { id: "books",     type: "count", goal: 3, name: "Read 3 books" },
+    { id: "llm",       type: "once", name: "Q1: Build an LLM from scratch" },
+    { id: "evals",     type: "once", name: "Q1: LLM evals" },
+    { id: "distil",    type: "once", name: "Q2: Knowledge distillation of the LLM" },
+    { id: "rl",        type: "once", name: "Q2: Reinforcement learning on the LLM" },
+    { id: "serve",     type: "once", name: "Q3: Serve the LLM to 100 users (production)" },
+    { id: "interp",    type: "once", name: "Q4: Mechanistic interpretability" },
+    { id: "chess",     type: "once", name: "Stretch: Chess engine using RL (Stockfish-style)" },
+    { id: "diffusion", type: "once", name: "Stretch: Master diffusion models" },
+    { id: "diff-llm",  type: "once", name: "Stretch: Build a diffusion LLM" },
+    { id: "lips",      type: "once", name: "Stretch: Lip-reading TTS (read lips, generate speech)" },
+  ],
+};
+
+const KEY = "todo27";
+
+/* Read saved progress. Falls back to empty if nothing is saved, the text is
+   corrupted, or the browser blocks storage, so the page always opens. */
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
+  catch { return {}; }
+}
+const state = load();
+
+/* Save progress in this browser. Warns instead of failing silently, so you
+   never believe something was saved when it was not. */
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch { alert("This browser blocked saving. Your change will be lost on reload."); }
+}
+
+/* How far a target is, as a fraction from 0 to 1. Every type reduces to this
+   one number, so the progress bars need no special cases. */
+function fraction(t) {
+  const v = state[t.id];
+  if (t.type === "once") return v ? 1 : 0;
+  if (t.type === "down") {
+    const { start, now } = v || {};
+    if (!now) return 0;
+    if (now <= t.goal) return 1;
+    return start > t.goal ? Math.max(0, (start - now) / (start - t.goal)) : 0;
+  }
+  return Math.min(1, (v || 0) / t.goal);
+}
+
+/* Build a number box that hands its new value to `onChange`, then saves and
+   redraws the bars. An empty or negative entry counts as 0. */
+function numberBox(value, onChange) {
+  const box = document.createElement("input");
+  box.type = "number";
+  box.min = 0;
+  box.value = value ?? "";
+  box.addEventListener("input", () => {
+    onChange(Math.max(0, Number(box.value) || 0));
+    save();
+    refresh();
+  });
+  return box;
+}
+
+const bars = [];
+
+/* Draw one target: its name, the right input for its type, and its bar. */
+function row(t) {
+  const div = document.createElement("div");
+  div.className = "goal";
+  const label = document.createElement("label");
+
+  if (t.type === "once") {
+    const tick = document.createElement("input");
+    tick.type = "checkbox";
+    tick.checked = !!state[t.id];
+    tick.addEventListener("change", () => { state[t.id] = tick.checked; save(); refresh(); });
+    label.append(tick, " " + t.name);
+    div.append(label);
+    return div;
+  }
+
+  label.append(t.name);
+  div.append(label, document.createElement("br"));
+  if (t.type === "down") {
+    state[t.id] = state[t.id] || {};
+    const w = state[t.id];
+    div.append("Start ", numberBox(w.start, n => w.start = n), " Now ", numberBox(w.now, n => w.now = n), " kg");
+  } else {
+    div.append(numberBox(state[t.id], n => state[t.id] = n), " of " + t.goal.toLocaleString("en-IN"));
+  }
+  const bar = document.createElement("progress");
+  bar.max = 1;
+  bars.push([t, bar]);
+  div.append(bar);
+  return div;
+}
+
+/* Update every bar and the overall score. Each target weighs the same. */
+function refresh() {
+  for (const [t, bar] of bars) bar.value = fraction(t);
+  const all = Object.values(TARGETS).flat();
+  const score = all.reduce((sum, t) => sum + fraction(t), 0) / all.length;
+  document.getElementById("overall").value = score;
+  document.getElementById("overallText").textContent = "Overall: " + Math.round(score * 100) + "%";
+}
+
+for (const [category, list] of Object.entries(TARGETS)) {
+  const card = document.createElement("section");
+  const title = document.createElement("h2");
+  title.textContent = category;
+  card.append(title, ...list.map(row));
+  document.getElementById("board").append(card);
+}
+
+const left = Math.ceil((new Date(2028, 0, 1) - Math.max(Date.now(), new Date(2027, 0, 1))) / 86400000);
+document.getElementById("days").textContent = Math.max(0, left) + " days left in 2027";
+refresh();
+</script>
+</body>
+</html>
