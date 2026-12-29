@@ -5,166 +5,123 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Todo 2027</title>
 <style>
-  body { font-family: system-ui, sans-serif; background: #f6f5f1; color: #222; max-width: 960px; margin: 0 auto; padding: 24px 16px; }
-  h1 { margin: 0 0 4px; }
-  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-top: 20px; }
-  section { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 4px #0001; }
-  h2 { margin: 0 0 8px; font-size: 1.1rem; }
-  .goal { padding: 8px 0; border-top: 1px solid #eee; }
-  .goal input[type=number] { width: 90px; }
-  progress { width: 100%; height: 8px; accent-color: #2f7d5b; }
-  small { color: #777; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; padding: 32px 16px; font-family: system-ui, sans-serif; color: #222;
+         background: linear-gradient(135deg, #1e1b4b, #4c1d95 50%, #9d174d); background-attachment: fixed; }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  header { text-align: center; color: #fff; }
+  h1 { margin: 0; font-size: 2.6rem; }
+  #days { opacity: .8; }
+  figure { margin: 24px 0; padding: 20px; border-radius: 16px; background: #ffffff1f; color: #fff; text-align: center; }
+  blockquote { margin: 0 0 8px; font-size: 1.35rem; font-style: italic; }
+  figcaption { color: #fde68a; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  section { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 24px #0004; }
+  h2 { margin: 0; padding: 14px 18px; font-size: 1.15rem; color: #fff; background: var(--accent); }
+  ul { margin: 0; padding: 8px 18px 14px; list-style: none; }
+  li { padding: 9px 0; border-bottom: 1px solid #eee; }
+  li { break-inside: avoid; }
+  section:last-child { grid-column: 1 / -1; }
+  section:last-child ul { columns: 260px 3; column-gap: 32px; }
+  li::before { content: "◆ "; color: var(--accent); }
 </style>
 </head>
 <body>
-<h1>Todo 2027</h1>
-<div id="days"></div>
-<div id="overallText"></div>
-<progress id="overall" max="1" value="0"></progress>
-<main id="board"></main>
+<div class="wrap">
+  <header>
+    <h1>🎯 Todo 2027</h1>
+    <div id="days"></div>
+  </header>
+  <figure>
+    <blockquote id="quote"></blockquote>
+    <figcaption id="author"></figcaption>
+  </figure>
+  <main id="board"></main>
+</div>
 
 <script>
 /*
- * The 2027 targets. Edit this object to add or change a target.
- *
- * What: category name -> list of targets.
- * Why:  keeping data apart from drawing code means a new target is one new line.
- * How:  each target has a unique `id` (the key its progress is saved under) and a `type`:
- *         once   - done or not (a checkbox)
- *         count  - 0 up to `goal`
- *         amount - a running total up to `goal` (rupees)
- *         down   - a value that should fall from a starting value to `goal` (weight)
+ * The 2027 targets, shown as they are (nothing to fill in).
+ * What: category -> its heading colour and list of targets.
+ * Why:  data is kept apart from drawing code, so a new target is one new line.
  */
 const TARGETS = {
-  "Self care": [
-    { id: "exercise", type: "count",  goal: 52, name: "Exercise 4 days a week (count the weeks you made it)" },
-    { id: "weight",   type: "down",   goal: 80, name: "Reduce weight to 80 kg" },
-    { id: "marathon", type: "count",  goal: 2,  name: "Run 2 marathons" },
-  ],
-  "Money": [
-    { id: "savings",  type: "amount", goal: 250000, name: "Save ₹2.5 lakh" },
-  ],
-  "Trips & fun": [
-    { id: "trip-out", type: "once", name: "Solo trip outside Kerala" },
-    { id: "trip-in",  type: "once", name: "Solo trip inside Kerala" },
-    { id: "hobby",    type: "once", name: "Start a new hobby" },
-    { id: "language", type: "once", name: "Learn a new language" },
-  ],
-  "Career & learning": [
-    { id: "books",     type: "count", goal: 3, name: "Read 3 books" },
-    { id: "llm",       type: "once", name: "Q1: Build an LLM from scratch" },
-    { id: "evals",     type: "once", name: "Q1: LLM evals" },
-    { id: "distil",    type: "once", name: "Q2: Knowledge distillation of the LLM" },
-    { id: "rl",        type: "once", name: "Q2: Reinforcement learning on the LLM" },
-    { id: "serve",     type: "once", name: "Q3: Serve the LLM to 100 users (production)" },
-    { id: "interp",    type: "once", name: "Q4: Mechanistic interpretability" },
-    { id: "chess",     type: "once", name: "Stretch: Chess engine using RL (Stockfish-style)" },
-    { id: "diffusion", type: "once", name: "Stretch: Master diffusion models" },
-    { id: "diff-llm",  type: "once", name: "Stretch: Build a diffusion LLM" },
-    { id: "lips",      type: "once", name: "Stretch: Lip-reading TTS (read lips, generate speech)" },
-  ],
+  "💪 Self care": { color: "#059669", items: [
+    "Exercise 4 days a week", "Reduce weight to 80 kg", "Run 2 marathons" ] },
+  "💰 Money": { color: "#d97706", items: [
+    "Save ₹2.5 lakh" ] },
+  "✈️ Trips & fun": { color: "#db2777", items: [
+    "Solo trip outside Kerala", "Solo trip inside Kerala", "Start a new hobby", "Learn a new language" ] },
+  "🚀 Career & learning": { color: "#4f46e5", items: [
+    "Read 3 books",
+    "Q1: Build an LLM from scratch",
+    "Q1: LLM evals",
+    "Q2: Knowledge distillation of the LLM",
+    "Q2: Reinforcement learning on the LLM",
+    "Q3: Serve the LLM to 100 users (production)",
+    "Q4: Mechanistic interpretability",
+    "Stretch: Chess engine using RL (Stockfish-style)",
+    "Stretch: Master diffusion models",
+    "Stretch: Build a diffusion LLM",
+    "Stretch: Lip-reading TTS (read lips, generate speech)" ] },
 };
 
-const KEY = "todo27";
+const QUOTES = [
+  ["The only way to do great work is to love what you do.", "Steve Jobs"],
+  ["What I cannot create, I do not understand.", "Richard Feynman"],
+  ["Arise, awake, and stop not till the goal is reached.", "Swami Vivekananda"],
+  ["A journey of a thousand miles begins with a single step.", "Lao Tzu"],
+  ["Well begun is half done.", "Aristotle"],
+  ["We suffer more often in imagination than in reality.", "Seneca"],
+  ["What stands in the way becomes the way.", "Marcus Aurelius"],
+  ["Genius is one percent inspiration and ninety-nine percent perspiration.", "Thomas Edison"],
+  ["Chance favours only the prepared mind.", "Louis Pasteur"],
+  ["Do what you can, with what you have, where you are.", "Theodore Roosevelt"],
+  ["Nothing in life is to be feared, it is only to be understood.", "Marie Curie"],
+  ["The best way to predict the future is to invent it.", "Alan Kay"],
+  ["Knowing is not enough; we must apply.", "Johann Wolfgang von Goethe"],
+  ["Premature optimization is the root of all evil.", "Donald Knuth"],
+  ["Simplicity is prerequisite for reliability.", "Edsger Dijkstra"],
+  ["If you can't fly then run, if you can't run then walk, if you can't walk then crawl.", "Martin Luther King Jr."],
+  ["You have to dream before your dreams can come true.", "A. P. J. Abdul Kalam"],
+];
 
-/* Read saved progress. Falls back to empty if nothing is saved, the text is
-   corrupted, or the browser blocks storage, so the page always opens. */
-function load() {
-  try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
-  catch { return {}; }
-}
-const state = load();
-
-/* Save progress in this browser. Warns instead of failing silently, so you
-   never believe something was saved when it was not. */
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch { alert("This browser blocked saving. Your change will be lost on reload."); }
-}
-
-/* How far a target is, as a fraction from 0 to 1. Every type reduces to this
-   one number, so the progress bars need no special cases. */
-function fraction(t) {
-  const v = state[t.id];
-  if (t.type === "once") return v ? 1 : 0;
-  if (t.type === "down") {
-    const { start, now } = v || {};
-    if (!now) return 0;
-    if (now <= t.goal) return 1;
-    return start > t.goal ? Math.max(0, (start - now) / (start - t.goal)) : 0;
-  }
-  return Math.min(1, (v || 0) / t.goal);
-}
-
-/* Build a number box that hands its new value to `onChange`, then saves and
-   redraws the bars. An empty or negative entry counts as 0. */
-function numberBox(value, onChange) {
-  const box = document.createElement("input");
-  box.type = "number";
-  box.min = 0;
-  box.value = value ?? "";
-  box.addEventListener("input", () => {
-    onChange(Math.max(0, Number(box.value) || 0));
-    save();
-    refresh();
-  });
-  return box;
+/*
+ * Pick the quote for a given date.
+ * What: returns one [text, author] pair.
+ * Why:  Math.random() would change on every reload; this changes once a day.
+ * How:  count whole days of the local calendar date, then jump 7 places per day.
+ *       7 shares no factor with the list length (17), so every quote appears once
+ *       before any repeats, in a mixed-up order. If you change the length to a
+ *       multiple of 7, change the 7.
+ */
+function quoteFor(date) {
+  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  return QUOTES[(day * 7) % QUOTES.length];
 }
 
-const bars = [];
+const [text, author] = quoteFor(new Date());
+document.getElementById("quote").textContent = "“" + text + "”";
+document.getElementById("author").textContent = "— " + author;
 
-/* Draw one target: its name, the right input for its type, and its bar. */
-function row(t) {
-  const div = document.createElement("div");
-  div.className = "goal";
-  const label = document.createElement("label");
-
-  if (t.type === "once") {
-    const tick = document.createElement("input");
-    tick.type = "checkbox";
-    tick.checked = !!state[t.id];
-    tick.addEventListener("change", () => { state[t.id] = tick.checked; save(); refresh(); });
-    label.append(tick, " " + t.name);
-    div.append(label);
-    return div;
-  }
-
-  label.append(t.name);
-  div.append(label, document.createElement("br"));
-  if (t.type === "down") {
-    state[t.id] = state[t.id] || {};
-    const w = state[t.id];
-    div.append("Start ", numberBox(w.start, n => w.start = n), " Now ", numberBox(w.now, n => w.now = n), " kg");
-  } else {
-    div.append(numberBox(state[t.id], n => state[t.id] = n), " of " + t.goal.toLocaleString("en-IN"));
-  }
-  const bar = document.createElement("progress");
-  bar.max = 1;
-  bars.push([t, bar]);
-  div.append(bar);
-  return div;
-}
-
-/* Update every bar and the overall score. Each target weighs the same. */
-function refresh() {
-  for (const [t, bar] of bars) bar.value = fraction(t);
-  const all = Object.values(TARGETS).flat();
-  const score = all.reduce((sum, t) => sum + fraction(t), 0) / all.length;
-  document.getElementById("overall").value = score;
-  document.getElementById("overallText").textContent = "Overall: " + Math.round(score * 100) + "%";
-}
-
-for (const [category, list] of Object.entries(TARGETS)) {
+for (const [category, { color, items }] of Object.entries(TARGETS)) {
   const card = document.createElement("section");
+  card.style.setProperty("--accent", color);
   const title = document.createElement("h2");
   title.textContent = category;
-  card.append(title, ...list.map(row));
+  const list = document.createElement("ul");
+  for (const item of items) {
+    const li = document.createElement("li");
+    li.textContent = item;
+    list.append(li);
+  }
+  card.append(title, list);
   document.getElementById("board").append(card);
 }
 
+/* Days left in 2027 (stays at 365 until the year starts, never below 0). */
 const left = Math.ceil((new Date(2028, 0, 1) - Math.max(Date.now(), new Date(2027, 0, 1))) / 86400000);
 document.getElementById("days").textContent = Math.max(0, left) + " days left in 2027";
-refresh();
 </script>
 </body>
 </html>
